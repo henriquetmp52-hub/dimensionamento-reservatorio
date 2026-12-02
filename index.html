@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HydroCalc — Dimensionamento Numérico de Reservatórios</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root {
+      --primary: #0f4c81;
+      --primary-dark: #093256;
+      --accent: #0284c7;
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #475569;
+      --border: #e2e8f0;
+      --water: rgba(14, 165, 233, 0.35);
+      --water-stroke: #0284c7;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: "Segoe UI", Roboto, Arial, sans-serif; }
+    body { background: var(--bg); color: var(--text); line-height: 1.5; }
+
+    header {
+      background: linear-gradient(135deg, var(--primary-dark), var(--accent));
+      color: #fff;
+      padding: 24px 20px;
+      box-shadow: 0 4px 12px rgba(15, 76, 129, 0.2);
+    }
+    .header-inner {
+      max-width: 1200px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    header h1 { font-size: 1.5rem; font-weight: 700; }
+    header p { font-size: 0.92rem; opacity: 0.92; margin-top: 4px; }
+
+    .btn-pdf {
+      background: #fff;
+      color: var(--primary-dark);
+      border: none;
+      padding: 10px 16px;
+      border-radius: 8px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.15s, background 0.15s;
+    }
+    .btn-pdf:hover { background: #e0f2fe; transform: translateY(-1px); }
+
+    .container {
+      max-width: 1200px;
+      margin: 24px auto;
+      padding: 0 16px 40px;
+      display: grid;
+      grid-template-columns: 380px 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+
+    @media (max-width: 920px) {
+      .container { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+      margin-bottom: 18px;
+    }
+    .card h2 {
+      font-size: 1.05rem;
+      color: var(--primary);
+      margin-bottom: 14px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .form-group { margin-bottom: 14px; }
+    label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: var(--text);
+      margin-bottom: 5px;
+    }
+    label span.val { color: var(--accent); font-weight: 700; }
+
+    select, input[type="number"] {
+      width: 100%;
+      padding: 9px 11px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      background: #fff;
+      color: var(--text);
+    }
+    select:focus, input[type="number"]:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.15);
+    }
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .btn-calc {
+      width: 100%;
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      padding: 12px;
+      border-radius: 8px;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .btn-calc:hover { background: var(--primary-dark); }
+
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .metric {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--accent);
+      border-radius: 8px;
+      padding: 12px;
+    }
+    .metric .m-label { font-size: 0.78rem; color: var(--muted); text-transform: uppercase; font-weight: 600; }
+    .metric .m-value { font-size: 1.25rem; font-weight: 800; color: var(--primary-dark); margin-top: 2px; }
+    .metric .m-sub { font-size: 0.78rem; color: var(--muted); }
+
+    .shapes-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+    @media (max-width: 650px) {
+      .shapes-grid { grid-template-columns: 1fr; }
+    }
+
+    .shape-box {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      background: #fcfdff;
+      text-align: center;
+    }
+    .shape-box h3 { font-size: 0.98rem; color: var(--primary); margin-bottom: 4px; }
+    .shape-box .dims { font-size: 0.86rem; color: var(--muted); margin-bottom: 10px; }
+    .shape-box svg { width: 100%; max-width: 240px; height: 190px; }
+
+    .chart-box { height: 240px; margin-bottom: 16px; }
+
+    .table-wrap { overflow-x: auto; max-height: 240px; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
+    th, td { padding: 8px 10px; text-align: center; border-bottom: 1px solid var(--border); }
+    th { background: #f1f5f9; color: var(--primary-dark); position: sticky; top: 0; font-weight: 700; }
+
+    @media print {
+      .btn-pdf, .btn-calc, .inputs-col { display: none !important; }
+      .container { grid-template-columns: 1fr; max-width: 100%; }
+      body { background: #fff; }
+      .card { box-shadow: none; break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-inner">
+      <div>
+        <h1>💧 HydroCalc — Dimensionamento Numérico de Reservatórios</h1>
+        <p>Cálculo de demanda hidráulica e resolução não linear via <strong>Método de Newton-Raphson</strong> (Reservatório Cúbico e Cilíndrico)</p>
+      </div>
+      <button class="btn-pdf" onclick="window.print()">📄 Salvar / Imprimir PDF</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- COLUNA DE ENTRADAS -->
+    <section class="inputs-col">
+      <div class="card">
+        <h2>1. Dados da Edificação e Reserva</h2>
+
+        <div class="form-group">
+          <label for="tipoEdificacao">Tipo de Edificação</label>
+          <select id="tipoEdificacao" onchange="aplicarSugestaoTipo()">
+            <option value="150" selected>Casa / Residência (150 L/hab.dia)</option>
+            <option value="200">Prédio Residencial (200 L/hab.dia)</option>
+            <option value="50">Escritório / Comercial (50 L/pessoa.dia)</option>
+            <option value="50">Escola / Instituição (50 L/aluno.dia)</option>
+            <option value="custom">Personalizado</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="pessoas">Número de Pessoas / Moradores</label>
+          <input type="number" id="pessoas" value="80" min="1" step="1" />
+        </div>
+
+        <div class="form-group">
+          <label for="litrosDia">Consumo por Pessoa (Litros/dia)</label>
+          <input type="number" id="litrosDia" value="150" min="1" step="1" />
+        </div>
+
+        <div class="form-group">
+          <label for="diasReserva">Dias de Reserva <span class="val" id="valDias">2.0 dias</span></label>
+          <input type="range" id="diasReserva" min="1" max="10" step="0.5" value="2" oninput="atualizarLabels()" />
+        </div>
+
+        <div class="form-group">
+          <label for="pctReserva">Reserva Extra / Incêndio (%) <span class="val" id="valPct">20%</span></label>
+          <input type="range" id="pctReserva" min="0" max="50" step="5" value="20" oninput="atualizarLabels()" />
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>2. Geometria e Método Numérico</h2>
+
+        <div class="form-group">
+          <label for="relacaoHD">Relação Altura / Diâmetro (Cilindro) <span class="val" id="valHD">1.50</span></label>
+          <input type="range" id="relacaoHD" min="0.5" max="3.0" step="0.1" value="1.5" oninput="atualizarLabels()" />
+        </div>
+
+        <div class="form-group">
+          <label for="espessuraCm">Espessura da Parede (cm) <span class="val" id="valEsp">12 cm</span></label>
+          <input type="range" id="espessuraCm" min="5" max="30" step="1" value="12" oninput="atualizarLabels()" />
+        </div>
+
+        <div class="form-group">
+          <label for="toleranciaExp">Precisão de Newton-Raphson <span class="val" id="valTol">1e-6</span></label>
+          <input type="range" id="toleranciaExp" min="2" max="10" step="1" value="6" oninput="atualizarLabels()" />
+        </div>
+
+        <button class="btn-calc" onclick="calcularTudo()">🚀 Calcular Dimensionamento</button>
+      </div>
+    </section>
+
+    <!-- COLUNA DE RESULTADOS -->
+    <section>
+      <div class="card">
+        <h2>Resumo do Dimensionamento</h2>
+        <div class="metrics-grid">
+          <div class="metric">
+            <div class="m-label">Consumo Diário</div>
+            <div class="m-value" id="resConsumoDia">--</div>
+            <div class="m-sub" id="resConsumoDiaM3">--</div>
+          </div>
+          <div class="metric">
+            <div class="m-label">Reserva Base</div>
+            <div class="m-value" id="resBase">--</div>
+            <div class="m-sub" id="resBaseL">--</div>
+          </div>
+          <div class="metric">
+            <div class="m-label">Reserva Extra</div>
+            <div class="m-value" id="resExtra">--</div>
+            <div class="m-sub" id="resExtraL">--</div>
+          </div>
+          <div class="metric" style="border-left-color: #0f4c81; background: #eff6ff;">
+            <div class="m-label">Volume Total</div>
+            <div class="m-value" id="resTotal">--</div>
+            <div class="m-sub" id="resTotalL">--</div>
+          </div>
+        </div>
+
+        <div class="shapes-grid">
+          <div class="shape-box">
+            <h3>🟦 Reservatório Cúbico</h3>
+            <div class="dims" id="dimsCubo">--</div>
+            <svg id="svgCubo" viewBox="0 0 240 190"></svg>
+          </div>
+          <div class="shape-box">
+            <h3>🔵 Reservatório Cilíndrico</h3>
+            <div class="dims" id="dimsCilindro">--</div>
+            <svg id="svgCilindro" viewBox="0 0 240 190"></svg>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Convergência Numérica — Método de Newton-Raphson</h2>
+        <div class="chart-box">
+          <canvas id="graficoConvergencia"></canvas>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Iteração</th>
+                <th>Dimensão Cilindro D_k (m)</th>
+                <th>Resíduo f(D_k) [m³]</th>
+                <th>Próxima D_{k+1} (m)</th>
+                <th>Erro Relativo</th>
+              </tr>
+            </thead>
+            <tbody id="corpoTabela"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    let chartInstance = null;
+
+    function atualizarLabels() {
+      const dias = parseFloat(document.getElementById("diasReserva").value).toFixed(1);
+      const pct = document.getElementById("pctReserva").value;
+      const hd = parseFloat(document.getElementById("relacaoHD").value).toFixed(2);
+      const esp = document.getElementById("espessuraCm").value;
+      const tolExp = document.getElementById("toleranciaExp").value;
+
+      document.getElementById("valDias").textContent = `${dias} dia(s)`;
+      document.getElementById("valPct").textContent = `${pct}%`;
+      document.getElementById("valHD").textContent = hd;
+      document.getElementById("valEsp").textContent = `${esp} cm`;
+      document.getElementById("valTol").textContent = `1e-${tolExp}`;
+    }
+
+    function aplicarSugestaoTipo() {
+      const val = document.getElementById("tipoEdificacao").value;
+      if (val !== "custom") {
+        document.getElementById("litrosDia").value = val;
+        calcularTudo();
+      }
+    }
+
+    // Método de Newton-Raphson para encontrar raiz de f(x) = 0
+    function newtonRaphson(f, df, x0, tol, maxIter = 50) {
+      let x = x0;
+      const historico = [];
+      for (let k = 1; k <= maxIter; k++) {
+        const fx = f(x);
+        const dfx = df(x);
+        if (Math.abs(dfx) < 1e-12) break;
+        const xNovo = x - fx / dfx;
+        const erroRel = xNovo !== 0 ? Math.abs((xNovo - x) / xNovo) : 0;
+        historico.push({ iter: k, xk: x, fx, xProx: xNovo, erro: erroRel });
+        x = xNovo;
+        if (erroRel < tol) break;
+      }
+      return { raiz: x, historico };
+    }
+
+    function desenharReservatorioSVG(svgId, larguraVis, alturaVis, rotuloBase, rotuloAltura) {
+      const svg = document.getElementById(svgId);
+      const maxW = 160;
+      const maxH = 135;
+      const escala = Math.min(maxW / Math.max(larguraVis, 0.5), maxH / Math.max(alturaVis, 0.5));
+      const wPx = larguraVis * escala;
+      const hPx = alturaVis * escala;
+      const x0 = (240 - wPx) / 2;
+      const y0 = 160 - hPx;
+      const aguaH = hPx * 0.85;
+      const aguaY = y0 + (hPx - aguaH);
+
+      svg.innerHTML = `
+        <rect x="${x0}" y="${aguaY}" width="${wPx}" height="${aguaH}" fill="rgba(14,165,233,0.38)" stroke="#0284c7" stroke-width="1.5" />
+        <rect x="${x0}" y="${y0}" width="${wPx}" height="${hPx}" fill="none" stroke="#0f172a" stroke-width="3" rx="2" />
+        <text x="120" y="180" text-anchor="middle" font-size="11" fill="#334155" font-weight="600">${rotuloBase}</text>
+        <text x="${Math.max(12, x0 - 8)}" y="${y0 + hPx / 2}" text-anchor="end" font-size="10" fill="#0f4c81" font-weight="600">${rotuloAltura}</text>
+      `;
+    }
+
+    function calcularTudo() {
+      atualizarLabels();
+      const pessoas = parseFloat(document.getElementById("pessoas").value);
+      const litrosDia = parseFloat(document.getElementById("litrosDia").value);
+      const dias = parseFloat(document.getElementById("diasReserva").value);
+      const pct = parseFloat(document.getElementById("pctReserva").value);
+      const hd = parseFloat(document.getElementById("relacaoHD").value);
+      const esp = parseFloat(document.getElementById("espessuraCm").value) / 100.0;
+      const tol = Math.pow(10, -parseFloat(document.getElementById("toleranciaExp").value));
+
+      if (!(pessoas > 0 && litrosDia > 0 && dias > 0)) return;
+
+      const consumoDiarioL = pessoas * litrosDia;
+      const volBaseM3 = (consumoDiarioL * dias) / 1000.0;
+      const volExtraM3 = volBaseM3 * (pct / 100.0);
+      const volTotalM3 = volBaseM3 + volExtraM3;
+
+      // Cúbico: (L - 2*esp)^3 - V = 0
+      const fCubo = (L) => Math.pow(L - 2 * esp, 3) - volTotalM3;
+      const dfCubo = (L) => 3 * Math.pow(L - 2 * esp, 2);
+      const resCubo = newtonRaphson(fCubo, dfCubo, Math.cbrt(volTotalM3) + 2 * esp + 0.5, tol);
+      const L_ext = resCubo.raiz;
+      const L_int = L_ext - 2 * esp;
+
+      // Cilíndrico: (pi * hd / 4) * (D - 2*esp)^3 - V = 0
+      const fatorCil = (Math.PI * hd) / 4.0;
+      const fCil = (D) => fatorCil * Math.pow(D - 2 * esp, 3) - volTotalM3;
+      const dfCil = (D) => 3 * fatorCil * Math.pow(D - 2 * esp, 2);
+      const resCil = newtonRaphson(fCil, dfCil, Math.cbrt(volTotalM3 / fatorCil) + 2 * esp + 0.5, tol);
+      const D_ext = resCil.raiz;
+      const D_int = D_ext - 2 * esp;
+      const H_int = hd * D_int;
+      const H_ext = H_int + 2 * esp;
+
+      // Atualiza cartões
+      document.getElementById("resConsumoDia").textContent = `${consumoDiarioL.toLocaleString("pt-BR")} L/dia`;
+      document.getElementById("resConsumoDiaM3").textContent = `${(consumoDiarioL / 1000).toFixed(2)} m³/dia`;
+      document.getElementById("resBase").textContent = `${volBaseM3.toFixed(2)} m³`;
+      document.getElementById("resBaseL").textContent = `${(volBaseM3 * 1000).toLocaleString("pt-BR", { maximumFractionDigits: 0 })} L`;
+      document.getElementById("resExtra").textContent = `${volExtraM3.toFixed(2)} m³`;
+      document.getElementById("resExtraL").textContent = `${(volExtraM3 * 1000).toLocaleString("pt-BR", { maximumFractionDigits: 0 })} L`;
+      document.getElementById("resTotal").textContent = `${volTotalM3.toFixed(2)} m³`;
+      document.getElementById("resTotalL").textContent = `${(volTotalM3 * 1000).toLocaleString("pt-BR", { maximumFractionDigits: 0 })} Litros`;
+
+      // Atualiza dimensões e SVGs
+      document.getElementById("dimsCubo").innerHTML =
+        `Interno: <strong>${L_int.toFixed(2)} m</strong> × ${L_int.toFixed(2)} m × ${L_int.toFixed(2)} m<br/>` +
+        `Externo: ${L_ext.toFixed(2)} m (${resCubo.historico.length} iterações)`;
+
+      document.getElementById("dimsCilindro").innerHTML =
+        `Interno: Ø <strong>${D_int.toFixed(2)} m</strong> × Alt. <strong>${H_int.toFixed(2)} m</strong><br/>` +
+        `Externo: Ø ${D_ext.toFixed(2)} m × ${H_ext.toFixed(2)} m (${resCil.historico.length} iterações)`;
+
+      desenharReservatorioSVG("svgCubo", L_int, L_int, `L = ${L_int.toFixed(2)} m`, `H = ${L_int.toFixed(2)} m`);
+      desenharReservatorioSVG("svgCilindro", D_int, H_int, `Ø = ${D_int.toFixed(2)} m`, `H = ${H_int.toFixed(2)} m`);
+
+      // Atualiza tabela
+      const tbody = document.getElementById("corpoTabela");
+      tbody.innerHTML = resCil.historico.map(row => `
+        <tr>
+          <td>${row.iter}</td>
+          <td>${row.xk.toFixed(6)}</td>
+          <td>${row.fx.toExponential(2)}</td>
+          <td>${row.xProx.toFixed(6)}</td>
+          <td>${row.erro.toExponential(2)}</td>
+        </tr>
+      `).join("");
+
+      // Atualiza gráfico de convergência
+      const xMin = Math.max(2 * esp + 0.1, 0.2);
+      const xMax = Math.max(L_ext, D_ext) * 1.35;
+      const labelsX = [];
+      const serieCubo = [];
+      const serieCil = [];
+      const passos = 30;
+      for (let i = 0; i <= passos; i++) {
+        const xv = xMin + (i / passos) * (xMax - xMin);
+        labelsX.push(xv.toFixed(2));
+        serieCubo.push(fCubo(xv));
+        serieCil.push(fCil(xv));
+      }
+
+      if (chartInstance) chartInstance.destroy();
+      const ctx = document.getElementById("graficoConvergencia").getContext("2d");
+      chartInstance = new Chart(ctx, {
+        type: "line",
+        data: {
+          labels: labelsX,
+          datasets: [
+            { label: "f(L) Reservatório Cúbico", data: serieCubo, borderColor: "#0284c7", tension: 0.25, fill: false },
+            { label: "f(D) Reservatório Cilíndrico", data: serieCil, borderColor: "#059669", tension: 0.25, fill: false }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { position: "top" }
+          },
+          scales: {
+            x: { title: { display: true, text: "Dimensão Externa (m)" } },
+            y: { title: { display: true, text: "Resíduo f(x) [m³]" } }
+          }
+        }
+      });
+    }
+
+    window.addEventListener("DOMContentLoaded", calcularTudo);
+  </script>
+</body>
+</html>
